@@ -11,6 +11,7 @@ x-gpu: &gpu
 
 services:
   asr:
+    image: hinglish-voice-agent-asr:gpu
     build:
       context: ./services/asr
       args:
@@ -35,14 +36,16 @@ services:
       - "--jinja"
 
   tts:
+    # Keep Chatterbox on CPU in GPU mode; CUDA startup was killed (exit 137).
+    # ASR and LLM still use the reserved GPU.
+    image: hinglish-voice-agent-tts:cpu
     build:
       context: ./services/tts
       args:
-        BASE_IMAGE: pytorch/pytorch:2.6.0-cuda12.4-cudnn9-runtime
-        PIP_EXTRA_INDEX_URL: ""
-    <<: *gpu
+        BASE_IMAGE: python:3.11-slim
+        PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu
     environment:
-      TTS_DEVICE: cuda
+      TTS_DEVICE: cpu
       TTS_FINETUNE_PATH: /models/t3_turbo_finetuned.safetensors
       TTS_REFERENCE_WAV: /models/reference.wav
       TTS_TEMPERATURE: "${TTS_TEMPERATURE:-0.5}"

@@ -54,7 +54,7 @@ uv pip install --python .venv/Scripts/python.exe -r client/requirements.txt
 The default Compose file configures CPU execution for ASR, LLM, and TTS.
 
 ```powershell
-docker compose up --pull always --build -d
+docker compose up --build -d
 docker compose ps -a
 curl.exe -s http://127.0.0.1:8000/health
 ```
@@ -73,12 +73,12 @@ docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi
 Build and start the GPU configuration from the repository root:
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --pull always --build -d
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build -d
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml ps -a
 curl.exe -s http://127.0.0.1:8000/health
 ```
 
-The GPU ASR image builds whisper.cpp with CUDA for architecture `86` (RTX 3050) using two build jobs. Its executable linker is configured to allow CUDA driver symbols that become available when the container runs with GPU access. The GPU override also selects CUDA-enabled llama.cpp and PyTorch TTS images.
+The CPU and GPU ASR/TTS images use distinct local image tags (`hinglish-voice-agent-asr:cpu` / `hinglish-voice-agent-asr:gpu` and `hinglish-voice-agent-tts:cpu` / `hinglish-voice-agent-tts:gpu`). This avoids accidentally launching a CUDA-linked ASR image in CPU mode, which otherwise fails because `libcuda.so.1` is unavailable. The GPU ASR image builds whisper.cpp with CUDA for architecture `86` (RTX 3050) using two build jobs. Its executable linker is configured to allow CUDA driver symbols that become available when the container runs with GPU access. The GPU override selects CUDA-enabled ASR and llama.cpp, while deliberately keeping TTS on its CPU image: the CUDA TTS container was killed with exit code `137` during startup on this 6 GB GPU. This hybrid mode avoids TTS startup failure while retaining GPU acceleration for ASR and LLM.
 
 Confirm GPU usage and model startup:
 
@@ -86,11 +86,11 @@ Confirm GPU usage and model startup:
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml logs --tail 60 asr
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml logs --tail 60 tts
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml logs --tail 30 llm
-docker exec hinglish-voice-agent-tts-1 python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+docker exec hinglish-voice-agent-tts-1 python -c "import torch; print('TTS CUDA available:', torch.cuda.is_available())"
 docker exec hinglish-voice-agent-asr-1 nvidia-smi -L
 ```
 
-Look for `using CUDA0 backend` in ASR logs, `loading Hinglish finetune` followed by `tts ready` in TTS logs, and a healthy LLM. TTS health may return connection refused while it downloads and initializes its base model; wait for `tts ready`, then query `/health` again.
+Look for `using CUDA0 backend` in ASR logs, `loading Hinglish finetune` followed by `tts ready` in TTS logs, and a healthy LLM. GPU mode intentionally uses CPU for TTS, so `torch.cuda.is_available()` in the TTS container should be `False`. TTS health may return connection refused while it downloads and initializes its base model; wait for `tts ready`, then query `/health` again.
 
 ## Test and compare CPU vs GPU
 
@@ -99,18 +99,25 @@ Use the same sample and command for each mode. Run one mode at a time because bo
 CPU run:
 
 ```powershell
-docker compose up --pull always --build -d
+docker compose up --build -d
 curl.exe -s http://127.0.0.1:8000/health
 .venv/Scripts/python.exe client/live.py --file samples/hinglish-sample.wav --no-play
+.venv/Scripts/python.exe client/live.py --file samples/sample-2.mp4 --no-play
 ```
 
-GPU run:
+The MP4 command was verified on CPU and returned a transcription and spoken reply. Input audio/video must be readable by FFmpeg.
+
+GPU run (GPU ASR and LLM, CPU TTS):
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --pull always --build -d
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build -d
 curl.exe -s http://127.0.0.1:8000/health
 .venv/Scripts/python.exe client/live.py --file samples/hinglish-sample.wav --no-play
+.venv/Scripts/python.exe client/live.py --file samples/sample-2.mp4 --no-play
+.venv/Scripts/python.exe client/live.py --file samples/sample-3.mp4 --no-play
 ```
+
+The `sample-3.mp4` command was verified with this hybrid GPU mode; the sample completed in about 21.9 seconds. This is a single run, not a CPU/GPU benchmark comparison.
 
 For interactive microphone mode, omit `--file samples/hinglish-sample.wav`. Omit `--no-play` to play the synthesized answer. The client prints stage timings for audio decode, ASR, LLM, TTS, and total time. First-run measurements can include model downloads and initialization; wait for all services to be ready and compare subsequent runs.
 
@@ -121,9 +128,9 @@ One sample was run on the same RTX 3050 6 GB laptop GPU. These are individual ru
 | Mode | Decode | ASR | LLM | TTS | Total |
 |---|---:|---:|---:|---:|---:|
 | CPU | 185 ms | 18,268 ms | 917 ms | 12,897 ms | 32,267 ms |
-| GPU, warmed run | 223 ms | 958 ms | 536 ms | 10,787 ms | 12,503 ms |
+| GPU ASR + LLM, CPU TTS (earlier sample) | 223 ms | 958 ms | 536 ms | 10,787 ms | 12,503 ms |
 
-The warmed GPU run was about 61% faster overall than the recorded CPU run, mainly due to faster ASR. The first GPU turn took 28,771 ms, including a 25,709 ms TTS stage; allow model warm-up and use repeat runs when comparing. GPU memory usage reached roughly 5.9 of 6 GB during testing, so concurrent GPU workloads may create memory pressure. Results vary by machine and runtime state.
+The earlier GPU timing was captured when TTS also used the GPU, before CUDA TTS startup was changed to CPU mode after exit code `137`. Do not treat it as a benchmark for the current hybrid GPU configuration. The separate `sample-3.mp4` hybrid run completed in about 21.9 seconds; compare repeated runs of the same input for meaningful CPU/GPU results. Results vary by machine and runtime state.
 
 ## API endpoints
 
@@ -140,7 +147,8 @@ The API listens on `http://127.0.0.1:8000`; the LLM health endpoint is `http://1
 - **Compose cannot find its YAML files:** run commands from the repository root, where both Compose files are located.
 - **Health reports TTS connection refused:** inspect TTS logs and wait until `tts ready` appears; on first start, model weights are downloaded.
 - **GPU is unavailable in containers:** confirm `nvidia-smi` works on Windows and the `docker run --gpus all ... nvidia-smi` probe succeeds.
-- **ASR CUDA build fails:** preserve the architecture `86`, linker flag, and reduced build job count in `services/asr/Dockerfile`; inspect the end of the build output.
+- **CPU ASR says `libcuda.so.1` is missing:** use `docker compose up --build -d` with only `docker-compose.yml`; its ASR image is tagged `hinglish-voice-agent-asr:cpu`.
+- **GPU ASR CUDA build fails:** preserve the architecture `86`, linker flag, and reduced build job count in `services/asr/Dockerfile`; inspect the end of the build output.
 - **Need to see current logs:** `docker compose logs --tail 60 asr`, `docker compose logs --tail 60 tts`, and `docker compose logs --tail 30 llm`; add both Compose files to these commands for the GPU configuration.
 
 ## Scope and safety

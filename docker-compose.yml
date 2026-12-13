@@ -8,6 +8,7 @@ name: hinglish-voice-agent
 
 services:
   asr:
+    image: hinglish-voice-agent-asr:cpu
     build:
       context: ./services/asr
       args:
@@ -38,6 +39,7 @@ services:
     restart: unless-stopped
 
   tts:
+    image: hinglish-voice-agent-tts:cpu
     build:
       context: ./services/tts
       args:
