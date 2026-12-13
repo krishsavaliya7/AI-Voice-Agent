@@ -1,46 +1,53 @@
 # Hinglish AI Voice Agent
 
-Local voice agent for banks, NBFCs and fintechs. Speak Hinglish into the mic; the agent transcribes, replies, and answers in speech — all running on your machine. No telephony, no cloud.
+Local Hinglish AI voice-agent prototype for banking, NBFC, and fintech conversations. It handles speech-to-speech interaction through a terminal client; telephony integration is not included yet.
 
-## Pipeline
+## Architecture
 
-```
-client/live.py (mic)  --POST /turn (WAV)-->  services/api (FastAPI)
-      |--> asr:   whisper.cpp + Silero VAD
-      |--> llm:   llama.cpp server + Qwen3 0.6B
-      |--> tts:   Chatterbox Turbo Hinglish
-```
+Client records or loads audio → API normalizes it with FFmpeg → ASR transcribes speech → LLM creates a reply → TTS generates speech → API returns transcript, reply, and WAV audio.
 
-## Quick start
+## Services
 
-```bash
-# 1. Get models (~2.9 GB)
-bash scripts/download-models.sh
+Four Docker Compose services:
 
-# 2. Configure
-cp .env.example .env
+- FastAPI orchestration API
+- whisper.cpp ASR
+- llama.cpp LLM server
+- Chatterbox TTS
 
-# 3. Start stack (GPU)
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build -d
+## Models
 
-# CPU only
-docker compose up --build -d
+- Whisper Apex Hinglish Q8 with Silero VAD
+- Qwen3 0.6B assistant Q4_K_M
+- Chatterbox Turbo with a Hinglish finetune and reference voice
 
-# 4. Health check
-curl http://127.0.0.1:8000/health
+## Tech stack
 
-# 5. Run the terminal client
-uv venv .venv --python 3.12
-uv pip install --python .venv/Scripts/python.exe -r client/requirements.txt
-.venv/Scripts/python.exe client/live.py
-```
+- Python 3.11 in service containers; FastAPI and HTTPX
+- whisper.cpp/C++; llama.cpp; PyTorch and Chatterbox; FFmpeg; Docker Compose
+- Local client: Python 3.12 with uv, NumPy, sounddevice, and requests
 
-See `PLAN.md` for the full plan. See `services/api/main.py` to change the system prompt.
+## Interfaces
 
-## API
+API endpoints:
 
 | Method | Path | Body | Returns |
 |--------|------|------|---------|
 | GET | `/health` | — | state of asr, llm, tts |
 | POST | `/turn` | `session_id`, file `audio` | `{transcript, reply, audio_wav_b64, timings_ms}` |
 | POST | `/reset` | `session_id` | clears history |
+
+The client supports microphone mode and file-based WAV testing.
+
+## Current runtime
+
+- CPU configuration works.
+- The GPU Compose override exists, but GPU acceleration still needs setup and the previous CUDA ASR image build hit a linker error.
+
+## Measured performance
+
+One sample took about 32 seconds end to end on CPU, mostly ASR and TTS. GPU acceleration is a likely next step for a calling-agent use case; actual gains need benchmarking.
+
+## Current scope
+
+Local prototype. Production telephony, streaming responses, consent logging, eligibility integrations, and human handoff are future work.
