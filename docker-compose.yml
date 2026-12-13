@@ -1,0 +1,74 @@
+# Phase 1 stack. This file is CPU-only by default.
+#
+#   GPU host : docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build -d
+#   CPU host : docker compose up --build -d
+#
+# Models are mounted from ./models and never baked into an image.
+name: hinglish-voice-agent
+
+services:
+  asr:
+    build:
+      context: ./services/asr
+      args:
+        CUDA_IMAGE: ubuntu:22.04
+        GGML_CUDA: "0"
+    volumes:
+      - ./models/asr:/models:ro
+    ports:
+      - "${ASR_PORT:-9001}:8080"
+    restart: unless-stopped
+
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    volumes:
+      - ./models/llm:/models:ro
+    command:
+      - "-m"
+      - "/models/qwen3-0.6b-assistant-Q4_K_M.gguf"
+      - "-c"
+      - "${LLM_CTX:-2048}"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "--jinja"
+    ports:
+      - "${LLM_PORT:-9002}:8080"
+    restart: unless-stopped
+
+  tts:
+    build:
+      context: ./services/tts
+      args:
+        BASE_IMAGE: python:3.11-slim
+        PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu
+    volumes:
+      - ./models/tts:/models:ro
+    environment:
+      TTS_DEVICE: cpu
+      TTS_FINETUNE_PATH: /models/t3_turbo_finetuned.safetensors
+      TTS_REFERENCE_WAV: /models/reference.wav
+      TTS_TEMPERATURE: "${TTS_TEMPERATURE:-0.5}"
+    ports:
+      - "${TTS_PORT:-9003}:8080"
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./services/api
+    depends_on:
+      - asr
+      - llm
+      - tts
+    environment:
+      ASR_URL: http://asr:8080
+      LLM_URL: http://llm:8080
+      TTS_URL: http://tts:8080
+      LLM_MODEL: qwen3-0.6b-assistant-Q4_K_M.gguf
+      MAX_HISTORY_TURNS: "${MAX_HISTORY_TURNS:-8}"
+      LLM_MAX_TOKENS: "${LLM_MAX_TOKENS:-160}"
+      DENOISE_CMD: "${DENOISE_CMD:-}"
+    ports:
+      - "${API_PORT:-8000}:8000"
+    restart: unless-stopped

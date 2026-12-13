@@ -1,0 +1,48 @@
+# GPU override for the RTX 3050. Needs the NVIDIA Container Toolkit.
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build -d
+x-gpu: &gpu
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: all
+            capabilities: [gpu]
+
+services:
+  asr:
+    build:
+      context: ./services/asr
+      args:
+        CUDA_IMAGE: nvidia/cuda:12.4.1-devel-ubuntu22.04
+        GGML_CUDA: "1"
+    <<: *gpu
+
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
+    <<: *gpu
+    command:
+      - "-m"
+      - "/models/qwen3-0.6b-assistant-Q4_K_M.gguf"
+      - "-c"
+      - "${LLM_CTX:-4096}"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "-ngl"
+      - "99"
+      - "--jinja"
+
+  tts:
+    build:
+      context: ./services/tts
+      args:
+        BASE_IMAGE: pytorch/pytorch:2.6.0-cuda12.4-cudnn9-runtime
+        PIP_EXTRA_INDEX_URL: ""
+    <<: *gpu
+    environment:
+      TTS_DEVICE: cuda
+      TTS_FINETUNE_PATH: /models/t3_turbo_finetuned.safetensors
+      TTS_REFERENCE_WAV: /models/reference.wav
+      TTS_TEMPERATURE: "${TTS_TEMPERATURE:-0.5}"
