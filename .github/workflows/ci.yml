@@ -45,3 +45,10 @@ jobs:
 
       - name: Pull configured CPU LLM image
         run: docker compose -f docker-compose.yml pull llm
+
+      - name: Clean up generated artifacts
+        if: always()
+        run: |
+          rm -rf .venv
+          find client -type d -name __pycache__ -prune -exec rm -rf {} +
+          docker system prune --all --force --volumes
