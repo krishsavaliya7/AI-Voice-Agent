@@ -29,7 +29,7 @@ jobs:
 
       - name: Install client dependencies and check imports
         run: |
-          uv venv .venv --python 3.12
+          uv venv .venv --python 3.12 --clear
           uv pip install --python .venv/bin/python -r client/requirements.txt
           .venv/bin/python -c "import numpy, sounddevice, requests; print('client imports ok')"
           .venv/bin/python -m compileall -q client
