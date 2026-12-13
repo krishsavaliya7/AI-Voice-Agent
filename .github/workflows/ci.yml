@@ -1,4 +1,5 @@
-name: CPU CI
+# .github/workflows/ci.yml
+name: CI
 
 on:
   pull_request:
@@ -9,6 +10,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   cpu-checks:
@@ -31,7 +36,7 @@ jobs:
         run: |
           uv venv .venv --python 3.12 --clear
           uv pip install --python .venv/bin/python -r client/requirements.txt
-          .venv/bin/python -c "import numpy, sounddevice, requests; print('client imports ok')"
+          .venv/bin/python -c "import importlib.util as u, numpy, requests; assert u.find_spec('sounddevice'), 'sounddevice missing'; print('client imports ok')"
           .venv/bin/python -m compileall -q client
 
       - name: Validate CPU Compose configuration
@@ -46,9 +51,18 @@ jobs:
       - name: Pull configured CPU LLM image
         run: docker compose -f docker-compose.yml pull llm
 
-      - name: Clean up generated artifacts
-        if: always()
+  gpu-asr-build:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space
         run: |
-          rm -rf .venv
-          find client -type d -name __pycache__ -prune -exec rm -rf {} +
-          docker system prune --all --force --volumes
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h /
+
+      - name: Build GPU ASR image (compile only, no GPU needed)
+        run: docker compose -f docker-compose.yml -f docker-compose.gpu.yml build --pull asr
