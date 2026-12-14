@@ -15,13 +15,57 @@ import argparse
 import base64
 import io
 import os
+import shutil
+import subprocess
 import sys
 import time
 import wave
+from pathlib import Path
 
-import numpy as np
-import requests
-import sounddevice as sd
+
+def restart_in_project_venv(missing_module: str) -> None:
+    """Install client requirements into .venv and relaunch with its Python."""
+    root = Path(__file__).resolve().parents[1]
+    venv_python = root / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    uv = shutil.which("uv")
+    if not uv:
+        sys.exit(
+            f"Missing module '{missing_module}' in {sys.executable}. "
+            "Install uv, then run this command again."
+        )
+
+    if not venv_python.exists():
+        result = subprocess.run(
+            [uv, "venv", str(root / ".venv"), "--python", "3.12"], cwd=root
+        )
+        if result.returncode:
+            sys.exit(result.returncode)
+
+    if os.path.normcase(str(Path(sys.executable).resolve())) == os.path.normcase(str(venv_python.resolve())):
+        sys.exit(
+            f"Client dependency '{missing_module}' is missing from .venv. "
+            "Install it with: uv pip install --python .venv/Scripts/python.exe -r client/requirements.txt"
+        )
+
+    result = subprocess.run(
+        [uv, "pip", "install", "--python", str(venv_python), "-r", str(root / "client" / "requirements.txt")],
+        cwd=root,
+    )
+    if result.returncode:
+        sys.exit(result.returncode)
+
+    result = subprocess.run(
+        [str(venv_python), str(Path(__file__).resolve()), *sys.argv[1:]], cwd=root
+    )
+    raise SystemExit(result.returncode)
+
+
+try:
+    import numpy as np
+    import requests
+    import sounddevice as sd
+except ModuleNotFoundError as e:
+    restart_in_project_venv(e.name or "unknown module")
 
 SAMPLE_RATE = 16000
 BLOCK = int(SAMPLE_RATE * 0.03)  # 30 ms

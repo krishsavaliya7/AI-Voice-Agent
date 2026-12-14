@@ -25,12 +25,12 @@ log = logging.getLogger("api")
 ASR_URL = os.getenv("ASR_URL", "http://asr:8080").rstrip("/")
 LLM_URL = os.getenv("LLM_URL", "http://llm:8080").rstrip("/")
 TTS_URL = os.getenv("TTS_URL", "http://tts:8080").rstrip("/")
-LLM_MODEL = os.getenv("LLM_MODEL", "qwen3-0.6b-assistant-Q4_K_M.gguf")
+LLM_MODEL = os.getenv("LLM_MODEL", "Qwen3-4B-Instruct-2507-Q4_K_M.gguf")
 DENOISE_CMD = os.getenv("DENOISE_CMD", "").strip()  # e.g. "fast-dpdfnet enhance {in} {out}"
 MAX_HISTORY_TURNS = int(os.getenv("MAX_HISTORY_TURNS", "8"))
 LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "160"))
-LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.4"))
-ASR_LANGUAGE = os.getenv("ASR_LANGUAGE", "auto")
+LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.2"))
+ASR_LANGUAGE = os.getenv("ASR_LANGUAGE", "hi")
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are a polite voice assistant for an Indian bank or NBFC. "
@@ -40,7 +40,10 @@ DEFAULT_SYSTEM_PROMPT = (
     "You do not know live interest rates, fees, EMI amounts, account balances or "
     "eligibility results. Never make them up. If asked for them, say you will check "
     "and ask the caller to confirm the loan amount, tenure or documents needed. "
-    "Do not give legal or tax advice. /no_think"
+    "Do not give legal or tax advice. "
+    "You only help with loans, EMIs, accounts and banking. For anything else, such as "
+    "maths, general knowledge or chit-chat, politely say you only help with loan and "
+    "banking questions. If the request is unclear, ask the caller to repeat it. /no_think"
 )
 SYSTEM_PROMPT = os.getenv("SYSTEM_PROMPT", DEFAULT_SYSTEM_PROMPT)
 
@@ -145,10 +148,10 @@ def reset(session_id: str = Form("default")) -> dict:
 
 
 @app.post("/turn")
-async def turn(session_id: str = Form("default"),
+def turn(session_id: str = Form("default"),
                audio: UploadFile = File(...)) -> dict:
     t0 = time.perf_counter()
-    raw_bytes = await audio.read()
+    raw_bytes = audio.file.read()
     if not raw_bytes:
         raise HTTPException(400, "empty audio upload")
 

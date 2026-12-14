@@ -26,7 +26,7 @@ services:
       - ./models/llm:/models:ro
     command:
       - "-m"
-      - "/models/qwen3-0.6b-assistant-Q4_K_M.gguf"
+      - "/models/${LLM_MODEL_FILE:-Qwen3-4B-Instruct-2507-Q4_K_M.gguf}"
       - "-c"
       - "${LLM_CTX:-2048}"
       - "--host"
@@ -67,7 +67,9 @@ services:
       ASR_URL: http://asr:8080
       LLM_URL: http://llm:8080
       TTS_URL: http://tts:8080
-      LLM_MODEL: qwen3-0.6b-assistant-Q4_K_M.gguf
+      LLM_MODEL: "${LLM_MODEL_FILE:-Qwen3-4B-Instruct-2507-Q4_K_M.gguf}"
+      LLM_TEMPERATURE: "${LLM_TEMPERATURE:-0.2}"
+      ASR_LANGUAGE: "${ASR_LANGUAGE:-auto}"
       MAX_HISTORY_TURNS: "${MAX_HISTORY_TURNS:-8}"
       LLM_MAX_TOKENS: "${LLM_MAX_TOKENS:-160}"
       DENOISE_CMD: "${DENOISE_CMD:-}"

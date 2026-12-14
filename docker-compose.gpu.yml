@@ -24,7 +24,7 @@ services:
     <<: *gpu
     command:
       - "-m"
-      - "/models/qwen3-0.6b-assistant-Q4_K_M.gguf"
+      - "/models/${LLM_MODEL_FILE:-Qwen3-4B-Instruct-2507-Q4_K_M.gguf}"
       - "-c"
       - "${LLM_CTX:-4096}"
       - "--host"
