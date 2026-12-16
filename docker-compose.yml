@@ -47,6 +47,7 @@ services:
         PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu
     volumes:
       - ./models/tts:/models:ro
+      - hf-cache:/root/.cache/huggingface
     environment:
       TTS_DEVICE: cpu
       TTS_FINETUNE_PATH: /models/t3_turbo_finetuned.safetensors
@@ -76,3 +77,6 @@ services:
     ports:
       - "${API_PORT:-8000}:8000"
     restart: unless-stopped
+
+volumes:
+  hf-cache:

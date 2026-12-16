@@ -20,6 +20,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Docker Compose failed to build or start the services."
 }
 
+$started = Get-Date
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 $ready = $false
 $lastReason = "Waiting for API, ASR, LLM, and TTS..."
@@ -41,7 +42,8 @@ while ((Get-Date) -lt $deadline) {
         }
         $lastReason = "API status: $($apiHealth.status); TTS status: $($ttsHealth.status). Waiting for model startup..."
     } catch {
-        $lastReason = "Services are still starting: $($_.Exception.Message)"
+        $elapsed = [int]((Get-Date) - $started).TotalSeconds
+        $lastReason = "Models are still loading, this is normal ($elapsed s of $TimeoutSeconds s). Slow? Run: docker compose logs --tail 20"
     }
 
     Write-Host $lastReason -ForegroundColor DarkYellow
