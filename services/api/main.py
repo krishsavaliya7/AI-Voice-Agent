@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 import httpx
+import agent
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -25,30 +26,17 @@ log = logging.getLogger("api")
 ASR_URL = os.getenv("ASR_URL", "http://asr:8080").rstrip("/")
 LLM_URL = os.getenv("LLM_URL", "http://llm:8080").rstrip("/")
 TTS_URL = os.getenv("TTS_URL", "http://tts:8080").rstrip("/")
-LLM_MODEL = os.getenv("LLM_MODEL", "Qwen3-4B-Instruct-2507-Q4_K_M.gguf")
+LLM_MODEL = os.getenv("LLM_MODEL", "qwen3-0.6b-assistant-Q4_K_M.gguf")
 DENOISE_CMD = os.getenv("DENOISE_CMD", "").strip()  # e.g. "fast-dpdfnet enhance {in} {out}"
 MAX_HISTORY_TURNS = int(os.getenv("MAX_HISTORY_TURNS", "8"))
 LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "160"))
 LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.2"))
 ASR_LANGUAGE = os.getenv("ASR_LANGUAGE", "hi")
 
-DEFAULT_SYSTEM_PROMPT = (
-    "You are a polite voice assistant for an Indian bank or NBFC. "
-    "The caller speaks Hinglish (Hindi and English mixed). "
-    "Answer in the same language the caller used: romanized Hinglish or English, "
-    "never Devanagari. Keep every answer to two short sentences, because it is read aloud. "
-    "You do not know live interest rates, fees, EMI amounts, account balances or "
-    "eligibility results. Never make them up. If asked for them, say you will check "
-    "and ask the caller to confirm the loan amount, tenure or documents needed. "
-    "Do not give legal or tax advice. "
-    "You only help with loans, EMIs, accounts and banking. For anything else, such as "
-    "maths, general knowledge or chit-chat, politely say you only help with loan and "
-    "banking questions. If the request is unclear, ask the caller to repeat it. /no_think"
-)
-SYSTEM_PROMPT = os.getenv("SYSTEM_PROMPT", DEFAULT_SYSTEM_PROMPT)
-
 SESSION_LIMIT = 200
 sessions: dict[str, list[dict]] = {}
+loan_types: dict[str, str] = {}
+agent.load_config()  # fail loud at startup if config/agent.toml is broken
 
 app = FastAPI(title="Hinglish Voice Agent Glue")
 
@@ -91,29 +79,40 @@ def transcribe(wav: Path) -> str:
 
 
 def ask_llm(session_id: str, text: str) -> str:
+    cfg = agent.load_config()
     history = sessions.setdefault(session_id, [])
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-    messages.extend(history[-MAX_HISTORY_TURNS * 2:])
-    messages.append({"role": "user", "content": text})
+    found = agent.detect_loan_type(text, cfg)
+    if found:
+        loan_types[session_id] = found
 
-    r = client.post(
-        f"{LLM_URL}/v1/chat/completions",
-        json={"model": LLM_MODEL, "messages": messages, "stream": False,
-              "temperature": LLM_TEMPERATURE, "max_tokens": LLM_MAX_TOKENS,
-              "chat_template_kwargs": {"enable_thinking": False}},
-    )
-    r.raise_for_status()
-    reply = r.json()["choices"][0]["message"].get("content")
-    reply = (reply or "").strip()
-    if not reply:
-        reply = "Maaf kijiye, main jawab taiyar nahi kar paaya. Kripya dobara poochhein."
+    if not history:
+        reply = cfg["company"]["greeting"].strip()  # first turn: greet, ask name, no LLM call
+    else:
+        messages = [{"role": "system",
+                     "content": agent.build_prompt(cfg, loan_types.get(session_id))}]
+        messages.extend(history[-MAX_HISTORY_TURNS * 2:])
+        messages.append({"role": "user", "content": text})
+
+        r = client.post(
+            f"{LLM_URL}/v1/chat/completions",
+            json={"model": LLM_MODEL, "messages": messages, "stream": False,
+                  "temperature": LLM_TEMPERATURE, "max_tokens": LLM_MAX_TOKENS,
+                  "chat_template_kwargs": {"enable_thinking": False}},
+        )
+        r.raise_for_status()
+        reply = r.json()["choices"][0]["message"].get("content")
+        reply = (reply or "").strip()
+        if not reply:
+            reply = "Maaf kijiye, main jawab taiyar nahi kar paaya. Kripya dobara poochhein."
 
     history.append({"role": "user", "content": text})
     history.append({"role": "assistant", "content": reply})
     if len(history) > MAX_HISTORY_TURNS * 2:
         del history[:-(MAX_HISTORY_TURNS * 2)]
     if len(sessions) > SESSION_LIMIT:
-        sessions.pop(next(iter(sessions)))
+        old_id = next(iter(sessions))
+        sessions.pop(old_id)
+        loan_types.pop(old_id, None)
     return reply
 
 
@@ -144,6 +143,7 @@ def health() -> dict:
 @app.post("/reset")
 def reset(session_id: str = Form("default")) -> dict:
     sessions.pop(session_id, None)
+    loan_types.pop(session_id, None)
     return {"status": "reset", "session_id": session_id}
 
 
@@ -182,6 +182,10 @@ def turn(session_id: str = Form("default"),
             reply = ask_llm(session_id, transcript)
         except httpx.HTTPError as exc:
             raise HTTPException(502, f"llm failed: {exc}") from exc
+        mobile = agent.find_mobile(transcript)
+        if mobile:
+            agent.save_lead(session_id, mobile, loan_types.get(session_id),
+                            sessions.get(session_id, []))
         t4 = time.perf_counter()
 
         try:

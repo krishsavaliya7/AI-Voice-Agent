@@ -1,0 +1,41 @@
+# Company-editable agent settings. Edit and save: the API reloads this file on the next call.
+# Safety rules (no exact rates, no Aadhaar/PAN by voice, scope) live in services/api/agent.py.
+
+[company]
+name = "Gruhfin"
+min_loan_lakh = 25
+rate_from_percent = 8
+greeting = "Namaste! Gruhfin mein aapka swagat hai. Kripya apna naam bataiye."
+
+# Spoken documents list (reference only). Source: "Documents List for Soft Approval".
+[documents]
+common = "PAN file, residence proof, last 1 year bank statement, statement of account of all running loans, and all property papers xerox. Aadhaar is not compulsory for soft approval."
+salaried = "Last 3 months pay slip, and last 3 years Form 16 or IT returns."
+self_employed = "GST return of last 1 year, GST certificate, last 3 years IT returns, and profit and loss with balance sheet, personal and company both."
+
+# One block per loan type. keywords: lowercase, whole-word match, longest match wins.
+# script: how the agent should talk to this caller. Placeholder wording, edit freely.
+
+[loan_types.home_loan]
+label = "Home Loan"
+keywords = ["home loan", "house loan", "housing loan", "ghar", "होम लोन", "घर"]
+script = """Tone: warm and reassuring, like a helpful family advisor.
+Ask whether the property is already chosen, then the loan amount needed, then salaried or self employed."""
+
+[loan_types.loan_against_property]
+label = "Loan Against Property"
+keywords = ["loan against property", "lap", "mortgage", "property par loan", "property loan", "प्रॉपर्टी"]
+script = """Tone: practical and professional.
+Ask the type of property (residential or commercial), the purpose of the loan, then the loan amount needed."""
+
+[loan_types.home_loan_transfer]
+label = "Home Loan Transfer"
+keywords = ["home loan transfer", "balance transfer", "loan transfer", "transfer", "ट्रांसफर"]
+script = """Tone: clear and respectful. Never promise savings.
+Ask the current lender, then the outstanding loan amount."""
+
+[loan_types.business_loan]
+label = "Business Loan"
+keywords = ["business loan", "business", "vyapar", "vyapaar", "dukan", "बिज़नेस", "बिजनेस", "व्यापार"]
+script = """Tone: crisp and business-like, respectful of the caller's time.
+Ask the type of business, how many years it has run, then the loan amount needed."""

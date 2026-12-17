@@ -64,6 +64,9 @@ services:
       - asr
       - llm
       - tts
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/data
     environment:
       ASR_URL: http://asr:8080
       LLM_URL: http://llm:8080
