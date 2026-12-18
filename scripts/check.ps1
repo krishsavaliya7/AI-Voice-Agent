@@ -30,7 +30,8 @@ function Finish {
 $required = @(
     "docker-compose.yml", "docker-compose.gpu.yml", "start.ps1", ".env.example",
     "client\live.py", "client\requirements.txt",
-    "services\api\Dockerfile", "services\api\main.py",
+    "services\api\Dockerfile", "services\api\main.py", "services\api\agent.py", "services\api\tts_text.py",
+    "config\agent.toml",
     "services\asr\Dockerfile", "services\asr\entrypoint.sh",
     "services\tts\Dockerfile", "services\tts\server.py",
     "scripts\download-models.sh"

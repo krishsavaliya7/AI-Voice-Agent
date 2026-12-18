@@ -18,7 +18,9 @@ from pathlib import Path
 
 import httpx
 import agent
+import tts_text
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from pydantic import BaseModel
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("api")
@@ -29,7 +31,7 @@ TTS_URL = os.getenv("TTS_URL", "http://tts:8080").rstrip("/")
 LLM_MODEL = os.getenv("LLM_MODEL", "qwen3-0.6b-assistant-Q4_K_M.gguf")
 DENOISE_CMD = os.getenv("DENOISE_CMD", "").strip()  # e.g. "fast-dpdfnet enhance {in} {out}"
 MAX_HISTORY_TURNS = int(os.getenv("MAX_HISTORY_TURNS", "8"))
-LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "160"))
+LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "80"))
 LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.2"))
 ASR_LANGUAGE = os.getenv("ASR_LANGUAGE", "hi")
 
@@ -88,22 +90,27 @@ def ask_llm(session_id: str, text: str) -> str:
     if not history:
         reply = cfg["company"]["greeting"].strip()  # first turn: greet, ask name, no LLM call
     else:
-        messages = [{"role": "system",
+        reply = agent.below_minimum_reply(text, cfg)
+        if reply is None:
+            reply = agent.documents_reply(text, history, cfg)
+        if reply is None:
+            messages = [{"role": "system",
                      "content": agent.build_prompt(cfg, loan_types.get(session_id))}]
-        messages.extend(history[-MAX_HISTORY_TURNS * 2:])
-        messages.append({"role": "user", "content": text})
+            messages.extend(history[-MAX_HISTORY_TURNS * 2:])
+            messages.append({"role": "user", "content": text})
 
-        r = client.post(
-            f"{LLM_URL}/v1/chat/completions",
-            json={"model": LLM_MODEL, "messages": messages, "stream": False,
-                  "temperature": LLM_TEMPERATURE, "max_tokens": LLM_MAX_TOKENS,
-                  "chat_template_kwargs": {"enable_thinking": False}},
-        )
-        r.raise_for_status()
-        reply = r.json()["choices"][0]["message"].get("content")
-        reply = (reply or "").strip()
-        if not reply:
-            reply = "Maaf kijiye, main jawab taiyar nahi kar paaya. Kripya dobara poochhein."
+            r = client.post(
+                f"{LLM_URL}/v1/chat/completions",
+                json={"model": LLM_MODEL, "messages": messages, "stream": False,
+                      "temperature": LLM_TEMPERATURE, "max_tokens": LLM_MAX_TOKENS,
+                      "chat_template_kwargs": {"enable_thinking": False}},
+            )
+            r.raise_for_status()
+            reply = r.json()["choices"][0]["message"].get("content")
+            reply = (reply or "").strip()
+            if not reply:
+                reply = "Maaf kijiye, main jawab taiyar nahi kar paaya. Kripya dobara poochhein."
+            reply = agent.limit_sentences(reply, 2)
 
     history.append({"role": "user", "content": text})
     history.append({"role": "assistant", "content": reply})
@@ -117,7 +124,8 @@ def ask_llm(session_id: str, text: str) -> str:
 
 
 def speak(text: str) -> bytes:
-    r = client.post(f"{TTS_URL}/tts", json={"text": text})
+    prepared = ". ".join(tts_text.prepare_tts_text(text))
+    r = client.post(f"{TTS_URL}/tts", json={"text": prepared})
     r.raise_for_status()
     return r.content
 
@@ -145,6 +153,21 @@ def reset(session_id: str = Form("default")) -> dict:
     sessions.pop(session_id, None)
     loan_types.pop(session_id, None)
     return {"status": "reset", "session_id": session_id}
+
+
+class ChatRequest(BaseModel):
+    session_id: str = "default"
+    text: str
+
+
+@app.post("/chat")
+def chat(request: ChatRequest) -> dict:
+    reply = ask_llm(request.session_id, request.text)
+    mobile = agent.find_mobile(request.text)
+    if mobile:
+        agent.save_lead(request.session_id, mobile, loan_types.get(request.session_id),
+                        sessions.get(request.session_id, []))
+    return {"reply": reply, "loan_type": loan_types.get(request.session_id)}
 
 
 @app.post("/turn")

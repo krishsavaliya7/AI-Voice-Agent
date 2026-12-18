@@ -44,6 +44,8 @@ try {
     Step "2/6 Settings file"
     if (Test-Path ".env") { Done ".env already exists, left unchanged" }
     else { Copy-Item ".env.example" ".env"; Done ".env created from .env.example" }
+    New-Item -ItemType Directory -Force -Path (Join-Path $root "data") | Out-Null
+    Done "data directory ready for leads"
 
     Step "3/6 Client environment (Python 3.12)"
     $py = Join-Path $root ".venv\Scripts\python.exe"

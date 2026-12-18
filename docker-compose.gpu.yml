@@ -49,3 +49,7 @@ services:
       TTS_FINETUNE_PATH: /models/t3_turbo_finetuned.safetensors
       TTS_REFERENCE_WAV: /models/reference.wav
       TTS_TEMPERATURE: "${TTS_TEMPERATURE:-0.5}"
+      TTS_REPETITION_PENALTY: "${TTS_REPETITION_PENALTY:-1.2}"
+      TTS_TOP_P: "${TTS_TOP_P:-0.95}"
+      TTS_TOP_K: "${TTS_TOP_K:-1000}"
+      TTS_MAX_PAUSE_MS: "${TTS_MAX_PAUSE_MS:-0}"

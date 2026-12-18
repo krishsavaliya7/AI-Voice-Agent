@@ -5,10 +5,14 @@
 name = "Gruhfin"
 min_loan_lakh = 25
 rate_from_percent = 8
-greeting = "Namaste! Gruhfin mein aapka swagat hai. Kripya apna naam bataiye."
+greeting = "Namaste, Gruhfin mein aapka swagat hai. Kripya apna naam bataiye."
 
 # Spoken documents list (reference only). Source: "Documents List for Soft Approval".
 [documents]
+ask_type = "Aap salaried hain ya self employed?"
+keywords = ["document", "documents", "kagaz", "papers", "docs", "दस्तावेज"]
+salaried_keywords = ["salaried", "salary", "naukri", "job", "नौकरी"]
+self_employed_keywords = ["self employed", "self-employed", "business", "dukan", "vyapar", "बिज़नेस", "व्यापार"]
 common = "PAN file, residence proof, last 1 year bank statement, statement of account of all running loans, and all property papers xerox. Aadhaar is not compulsory for soft approval."
 salaried = "Last 3 months pay slip, and last 3 years Form 16 or IT returns."
 self_employed = "GST return of last 1 year, GST certificate, last 3 years IT returns, and profit and loss with balance sheet, personal and company both."

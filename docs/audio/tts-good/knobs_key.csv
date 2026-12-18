@@ -1,0 +1,61 @@
+clip,source_sentence_no,temperature,repetition_penalty,text
+clip_001.wav,4,0.4,1.1,Kya aap home loan ke liye pooch rahe hain?
+clip_002.wav,1,0.8,1.0,"Namaste, Gruhfin mein aapka swagat hai."
+clip_003.wav,7,0.4,1.0,Company aapse contact karegi.
+clip_004.wav,1,0.4,1.0,"Namaste, Gruhfin mein aapka swagat hai."
+clip_005.wav,10,0.8,1.0,Last three months ki pay slip chahiye.
+clip_006.wav,9,0.4,1.0,Aap salaried hain ya self employed?
+clip_007.wav,6,0.8,1.2,Pachis lakh minimum loan amount hai.
+clip_008.wav,8,0.8,1.1,Kripya apna mobile number bataiye.
+clip_009.wav,4,0.4,1.2,Kya aap home loan ke liye pooch rahe hain?
+clip_010.wav,3,0.8,1.2,Aapko kis tarah ka loan chahiye?
+clip_011.wav,5,0.8,1.1,Aapko kitna loan amount chahiye?
+clip_012.wav,3,0.8,1.0,Aapko kis tarah ka loan chahiye?
+clip_013.wav,7,0.4,1.1,Company aapse contact karegi.
+clip_014.wav,7,0.8,1.2,Company aapse contact karegi.
+clip_015.wav,8,0.4,1.1,Kripya apna mobile number bataiye.
+clip_016.wav,10,0.4,1.0,Last three months ki pay slip chahiye.
+clip_017.wav,7,0.4,1.2,Company aapse contact karegi.
+clip_018.wav,1,0.8,1.2,"Namaste, Gruhfin mein aapka swagat hai."
+clip_019.wav,6,0.8,1.0,Pachis lakh minimum loan amount hai.
+clip_020.wav,9,0.4,1.2,Aap salaried hain ya self employed?
+clip_021.wav,2,0.4,1.2,Aap apna naam bataiye.
+clip_022.wav,4,0.4,1.0,Kya aap home loan ke liye pooch rahe hain?
+clip_023.wav,2,0.8,1.0,Aap apna naam bataiye.
+clip_024.wav,7,0.8,1.1,Company aapse contact karegi.
+clip_025.wav,1,0.8,1.1,"Namaste, Gruhfin mein aapka swagat hai."
+clip_026.wav,9,0.8,1.1,Aap salaried hain ya self employed?
+clip_027.wav,6,0.4,1.0,Pachis lakh minimum loan amount hai.
+clip_028.wav,10,0.8,1.1,Last three months ki pay slip chahiye.
+clip_029.wav,8,0.4,1.2,Kripya apna mobile number bataiye.
+clip_030.wav,1,0.4,1.1,"Namaste, Gruhfin mein aapka swagat hai."
+clip_031.wav,4,0.8,1.0,Kya aap home loan ke liye pooch rahe hain?
+clip_032.wav,10,0.4,1.2,Last three months ki pay slip chahiye.
+clip_033.wav,9,0.8,1.2,Aap salaried hain ya self employed?
+clip_034.wav,3,0.8,1.1,Aapko kis tarah ka loan chahiye?
+clip_035.wav,5,0.4,1.1,Aapko kitna loan amount chahiye?
+clip_036.wav,4,0.8,1.1,Kya aap home loan ke liye pooch rahe hain?
+clip_037.wav,6,0.4,1.1,Pachis lakh minimum loan amount hai.
+clip_038.wav,9,0.4,1.1,Aap salaried hain ya self employed?
+clip_039.wav,3,0.4,1.1,Aapko kis tarah ka loan chahiye?
+clip_040.wav,10,0.8,1.2,Last three months ki pay slip chahiye.
+clip_041.wav,8,0.8,1.0,Kripya apna mobile number bataiye.
+clip_042.wav,8,0.4,1.0,Kripya apna mobile number bataiye.
+clip_043.wav,5,0.4,1.0,Aapko kitna loan amount chahiye?
+clip_044.wav,9,0.8,1.0,Aap salaried hain ya self employed?
+clip_045.wav,8,0.8,1.2,Kripya apna mobile number bataiye.
+clip_046.wav,3,0.4,1.2,Aapko kis tarah ka loan chahiye?
+clip_047.wav,2,0.4,1.0,Aap apna naam bataiye.
+clip_048.wav,2,0.8,1.2,Aap apna naam bataiye.
+clip_049.wav,2,0.8,1.1,Aap apna naam bataiye.
+clip_050.wav,4,0.8,1.2,Kya aap home loan ke liye pooch rahe hain?
+clip_051.wav,5,0.4,1.2,Aapko kitna loan amount chahiye?
+clip_052.wav,3,0.4,1.0,Aapko kis tarah ka loan chahiye?
+clip_053.wav,2,0.4,1.1,Aap apna naam bataiye.
+clip_054.wav,1,0.4,1.2,"Namaste, Gruhfin mein aapka swagat hai."
+clip_055.wav,6,0.8,1.1,Pachis lakh minimum loan amount hai.
+clip_056.wav,5,0.8,1.0,Aapko kitna loan amount chahiye?
+clip_057.wav,7,0.8,1.0,Company aapse contact karegi.
+clip_058.wav,6,0.4,1.2,Pachis lakh minimum loan amount hai.
+clip_059.wav,5,0.8,1.2,Aapko kitna loan amount chahiye?
+clip_060.wav,10,0.4,1.1,Last three months ki pay slip chahiye.

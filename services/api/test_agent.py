@@ -63,3 +63,60 @@ def test_broken_config_fails_loud():
     import pytest
     with pytest.raises(ValueError):
         agent.validate({"company": {}})
+
+
+def test_sentence_cap_truncates_three_sentences_when_llm_ignores_rule():
+    assert agent.limit_sentences("One. Two! Three?", 2) == "One. Two!"
+
+
+def test_sentence_cap_preserves_decimal_percent():
+    assert agent.limit_sentences("Rate starts from 8.5 percent. Ask us.") == "Rate starts from 8.5 percent. Ask us."
+
+
+def test_sentence_cap_splits_devanagari_danda():
+    assert agent.limit_sentences("पहला वाक्य। दूसरा वाक्य। तीसरा वाक्य।") == "पहला वाक्य। दूसरा वाक्य।"
+
+
+def test_documents_require_employment_type_before_sharing_proofs():
+    assert agent.documents_reply("mujhe documents batao", [], CFG) == CFG["documents"]["ask_type"]
+
+
+def test_documents_answer_only_matching_employment_group():
+    salaried = agent.documents_reply("documents batao, main salaried hoon", [], CFG)
+    self_employed = agent.documents_reply("docs chahiye, main self employed hoon", [], CFG)
+    assert "pay slip" in salaried.lower() and "gst" not in salaried.lower()
+    assert "gst" in self_employed.lower() and "pay slip" not in self_employed.lower()
+
+
+def test_employment_answer_after_type_question_returns_group_documents():
+    history = [{"role": "assistant", "content": CFG["documents"]["ask_type"]}]
+    reply = agent.documents_reply("main salaried hoon", history, CFG)
+    assert "pay slip" in reply.lower() and "gst" not in reply.lower()
+
+
+def test_aadhaar_necessity_question_remains_for_llm():
+    assert agent.documents_reply("Aadhaar zaroori hai", [], CFG) is None
+
+
+def test_below_minimum_amount_requests_name_and_mobile_for_company_follow_up():
+    reply = agent.below_minimum_reply("Mujhe home loan ke liye 20 lakh chahiye", CFG)
+    assert reply is not None
+    assert "20 lakh" in reply and "25 lakh" in reply
+    assert "contact" in reply.lower() and "naam" in reply.lower() and "mobile" in reply.lower()
+
+
+def test_bis_laakh_is_below_minimum_and_requests_follow_up():
+    reply = agent.below_minimum_reply("Mujhe bis laakh chahiye", CFG)
+    assert reply is not None and "20 lakh" in reply and "mobile" in reply.lower()
+
+
+def test_pachaas_laakh_is_not_misclassified_below_minimum():
+    assert agent.below_minimum_reply("Mujhe pachaas laakh chahiye", CFG) is None
+
+
+def test_digit_twenty_five_lakh_continues_instead_of_low_amount_follow_up():
+    assert agent.below_minimum_reply("Mujhe 25 lakh chahiye", CFG) is None
+
+
+def test_text_without_an_amount_does_not_trigger_minimum_reply():
+    assert agent.below_minimum_reply("Mujhe home loan chahiye", CFG) is None

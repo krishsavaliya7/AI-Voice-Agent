@@ -32,9 +32,7 @@ RULES = (
     "Never state any exact rate, EMI, fee, eligibility result or approval.\n"
     "Never ask the caller to say Aadhaar or PAN numbers aloud. "
     "If they start to, stop them and say the officer will share a secure link.\n"
-    "Documents are for reference only. Share them only when asked: ask if the caller is "
-    "salaried or self employed, then give only that group plus the common documents, "
-    "in at most three short sentences.\n"
+    "Documents are for reference only. Share them only when asked.\n"
     "Do not give legal or tax advice. If the request is unclear, ask the caller to repeat it. "
     "/no_think"
 )
@@ -50,7 +48,8 @@ def validate(cfg: dict) -> None:
     for key in ("name", "min_loan_lakh", "rate_from_percent", "greeting"):
         if key not in cfg.get("company", {}):
             raise ValueError(f"agent.toml: [company] is missing '{key}'")
-    for key in ("common", "salaried", "self_employed"):
+    for key in ("common", "salaried", "self_employed", "ask_type", "keywords",
+                "salaried_keywords", "self_employed_keywords"):
         if key not in cfg.get("documents", {}):
             raise ValueError(f"agent.toml: [documents] is missing '{key}'")
     if not cfg.get("loan_types"):
@@ -82,6 +81,83 @@ def detect_loan_type(text: str, cfg: dict) -> str | None:
                     rf"(?<!\w){re.escape(kw.lower())}(?!\w)", t):
                 best, best_len = lid, len(kw)
     return best
+
+
+def limit_sentences(text: str, n: int = 2) -> str:
+    """Keep at most n sentences, splitting only at terminal punctuation boundaries."""
+    if n <= 0:
+        return ""
+    sentences = re.split(r"(?<=[.!?।])(?=\s|$)\s*", text.strip())
+    return " ".join(sentence.strip() for sentence in sentences[:n] if sentence.strip())
+
+
+def _has_keyword(text: str, keywords: list[str]) -> bool:
+    lowered = text.lower()
+    return any(re.search(rf"(?<!\w){re.escape(keyword.lower())}(?!\w)", lowered)
+               for keyword in keywords)
+
+
+def _employment_group(text: str, docs: dict) -> str | None:
+    salaried = _has_keyword(text, docs["salaried_keywords"])
+    self_employed = _has_keyword(text, docs["self_employed_keywords"])
+    if salaried and not self_employed:
+        return "salaried"
+    if self_employed and not salaried:
+        return "self_employed"
+    return None
+
+
+_HINGLISH_NUMBERS = {
+    "bis": 20, "pachis": 25, "pachchis": 25, "tees": 30, "chalis": 40,
+    "pachaas": 50, "saath": 60, "sattar": 70, "assi": 80, "nabbe": 90,
+    "sau": 100,
+}
+_AMOUNT_NUMBER = r"(?:\d+(?:\.\d+)?|bis|pachis|pachchis|tees|chalis|pachaas|saath|sattar|assi|nabbe|sau)"
+_AMOUNT_UNIT = r"(?:lakh|laakh|lac|lacs|crore|karod)"
+
+
+def amount_in_lakh(text: str) -> float | None:
+    """Return the last explicit digit or supported Hinglish amount in lakh units."""
+    matches = re.findall(rf"(?<!\w)({_AMOUNT_NUMBER})\s*({_AMOUNT_UNIT})\b", text.lower())
+    if not matches:
+        return None
+    number, unit = matches[-1]
+    value = float(number) if re.fullmatch(r"\d+(?:\.\d+)?", number) else _HINGLISH_NUMBERS[number]
+    return value * (100 if unit in ("crore", "karod") else 1)
+
+
+def below_minimum_reply(text: str, cfg: dict) -> str | None:
+    """Handle an explicit loan amount below the configured minimum."""
+    minimum = cfg["company"]["min_loan_lakh"]
+    amount = amount_in_lakh(text)
+    if amount is None or amount >= minimum:
+        return None
+    amount_text = str(int(amount)) if amount.is_integer() else str(amount)
+    return (f"{amount_text} lakh minimum {minimum} lakh se kam hai. "
+            "Company aapse contact karegi; kripya apna naam aur mobile number batayein.")
+
+
+def documents_reply(text: str, history: list[dict], cfg: dict) -> str | None:
+    """Return the configured document answer after identifying employment type."""
+    docs = cfg["documents"]
+    group = None
+    if _has_keyword(text, docs["keywords"]):
+        group = _employment_group(text, docs)
+        if group is None:
+            for message in reversed(history):
+                if message["role"] == "user":
+                    group = _employment_group(message["content"], docs)
+                    if group:
+                        break
+        if group is None:
+            return docs["ask_type"]
+    elif (history and history[-1]["role"] == "assistant"
+          and history[-1]["content"].strip() == docs["ask_type"]):
+        group = _employment_group(text, docs)
+
+    if group is None:
+        return None
+    return f"{docs[group]} {docs['common']}"
 
 
 def build_prompt(cfg: dict, loan_id: str | None) -> str:
